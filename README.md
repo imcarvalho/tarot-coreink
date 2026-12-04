@@ -2,7 +2,7 @@
 
 A one-card-a-day tarot deck for the [M5Stack CoreInk](https://docs.m5stack.com/en/core/coreink) e-ink device.
 
-Press a button to turn a card: the card image appears on the left, with its name and meaning on the right. Cards can come up reversed (the image is shown upside down, with the reversed meaning). You get one draw per day: until midnight, the device keeps showing today's card.
+Press a button to turn a card: the card image appears on the left, with its name and meaning on the right. Press again for a details page with a short reading. Cards can come up reversed (the image is shown upside down, with the reversed meaning). You get one draw per day: until midnight, the device keeps showing today's card.
 
 ![All 78 cards as they look on the e-ink display](art/preview/_all.png)
 
@@ -10,7 +10,8 @@ Press a button to turn a card: the card image appears on the left, with its name
 
 | Button | Action |
 | --- | --- |
-| Top button or pressing the wheel | Draw a card / show today's card / back to the home screen |
+| Top button or pressing the wheel | Home -> card -> details -> home (the first press of the day draws the card) |
+| Rolling the wheel up or down | Switch between the card and its details |
 | Power button (side) | Turn off. Press again to turn on |
 
 After 60 seconds without input it turns itself off. On battery the power is really cut; on USB the chip goes into deep sleep and the power button wakes it.
@@ -48,5 +49,7 @@ To use your own deck, put one image per card in a folder, named so they sort in 
 
 - `src/main.cpp` - screens, daily draw logic, power handling
 - `src/cards.h` - the 78 cards: numeral, name, upright and reversed meanings
+- `src/card_details.h` - the longer upright and reversed readings for the details page
 - `src/card_images.h` - generated bitmaps (do not edit by hand)
 - `tools/convert_cards.py` - image converter
+- `tools/check_layout.py` - checks that every card's text fits on screen (run it after editing the texts; needs one `pio run` first for the fonts)

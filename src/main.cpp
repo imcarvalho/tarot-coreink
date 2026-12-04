@@ -1,6 +1,7 @@
 // Tarot on the M5Stack CoreInk - v2
 //
-// Top button or pressing the wheel: draw a card / back to the home screen.
+// Top button or pressing the wheel: home -> card -> details -> home.
+// Rolling the wheel (up/down) on a card switches between the card and its details.
 // One card per day: once drawn, today's card stays until midnight (RTC date,
 // saved in flash so it survives power off). The next day a new one can be drawn.
 // Power button (side): turns off right away. Press power again to turn on.
@@ -12,8 +13,10 @@
 #include <Preferences.h>
 #include <driver/rtc_io.h>
 #include <esp_sleep.h>
+#include <vector>
 #include "cards.h"
 #include "card_images.h"
+#include "card_details.h"
 
 static constexpr int W = 200;
 static constexpr int CX = W / 2;
@@ -21,7 +24,7 @@ static constexpr uint32_t IDLE_TIMEOUT_MS = 60 * 1000;
 static constexpr int FULL_REFRESH_EVERY = 5;   // clears e-ink "ghosting"
 static constexpr uint8_t REVERSED_CHANCE = 77; // out of 256, ~30%
 
-enum class Screen { Waiting, Card, Sleeping };
+enum class Screen { Waiting, Card, Details, Sleeping };
 static Screen screen = Screen::Waiting;
 static uint32_t lastInput = 0;
 static uint32_t bootMs = 0;
@@ -31,6 +34,8 @@ static bool curReversed = false;
 
 static_assert(CARD_IMAGE_COUNT == CARD_COUNT,
               "card_images.h does not match cards.h: rerun tools/convert_cards.py");
+static_assert(sizeof(DETAILS) / sizeof(DETAILS[0]) == CARD_COUNT,
+              "card_details.h must have one entry per card in cards.h");
 
 // Today's draw, persisted in NVS flash.
 static Preferences prefs;
@@ -63,46 +68,51 @@ static void divider(int y, int halfWidth = 30) {
   M5.Display.drawFastHLine(CX - halfWidth, y, halfWidth * 2, TFT_BLACK);
 }
 
-// Centered, uppercase text wrapped by words. Returns the next y.
-static int drawWrapped(const char* text, int y, int size, int maxW, int lineGap,
-                       int cx = CX) {
+// Word-wraps text to maxW pixels using the current font. A word too long for a
+// line on its own is split near the middle with a hyphen.
+// Mirrored by tools/check_layout.py: keep the two in sync.
+static std::vector<String> wrapLines(const String& s, int maxW) {
   auto& d = M5.Display;
-  d.setTextSize(size);
-  const int lineH = 8 * size + lineGap;
-  String s(text);
-  s.toUpperCase();
+  std::vector<String> lines;
   String line;
   int start = 0;
   while (start <= (int)s.length()) {
     int end = s.indexOf(' ', start);
     if (end < 0) end = s.length();
     String word = s.substring(start, end);
-    // A word too long for a line on its own: break it with a hyphen.
     while (d.textWidth(word.c_str()) > maxW) {
       if (line.length()) {
-        d.drawString(line.c_str(), cx, y);
-        y += lineH;
+        lines.push_back(line);
         line = "";
       }
-      int cut = (word.length() + 1) / 2;  // split near the middle
+      int cut = (word.length() + 1) / 2;
       while (cut > 1 && d.textWidth((word.substring(0, cut) + "-").c_str()) > maxW) cut--;
-      d.drawString((word.substring(0, cut) + "-").c_str(), cx, y);
-      y += lineH;
+      lines.push_back(word.substring(0, cut) + "-");
       word = word.substring(cut);
     }
     String trial = line.length() ? line + " " + word : word;
     if (line.length() && d.textWidth(trial.c_str()) > maxW) {
-      d.drawString(line.c_str(), cx, y);
-      y += lineH;
+      lines.push_back(line);
       line = word;
     } else {
       line = trial;
     }
     start = end + 1;
   }
-  if (line.length()) {
+  if (line.length()) lines.push_back(line);
+  return lines;
+}
+
+// Centered, uppercase Font0 text wrapped by words. Returns the next y.
+static int drawWrapped(const char* text, int y, int size, int maxW, int lineGap,
+                       int cx = CX) {
+  auto& d = M5.Display;
+  d.setTextSize(size);
+  String s(text);
+  s.toUpperCase();
+  for (const String& line : wrapLines(s, maxW)) {
     d.drawString(line.c_str(), cx, y);
-    y += lineH;
+    y += 8 * size + lineGap;
   }
   return y;
 }
@@ -473,9 +483,59 @@ static void drawCardImagePage(int idx, bool reversed) {
   endFrame();
 }
 
+// "THE HANGED MAN" -> "The Hanged Man", "KNIGHT OF CUPS" -> "Knight of Cups".
+static String titleCase(const char* name) {
+  String s(name);
+  s.toLowerCase();
+  bool wordStart = true;
+  for (unsigned i = 0; i < s.length(); i++) {
+    if (wordStart && !(s.substring(i, i + 3) == "of " && i > 0)) s.setCharAt(i, toupper(s[i]));
+    wordStart = s[i] == ' ';
+  }
+  return s;
+}
+
+// Details page: title, a short reading, and the way back.
+static void drawDetailsPage(int idx, bool reversed) {
+  auto& d = M5.Display;
+  beginFrame();
+  drawBorder();
+
+  String title = titleCase(DECK[idx].name);
+  d.setFont(&fonts::FreeSerif12pt7b);
+  if (d.textWidth(title.c_str()) > 180) d.setFont(&fonts::FreeSerif9pt7b);
+  d.drawString(title.c_str(), CX, 14);
+
+  d.setFont(&fonts::Font0);
+  if (reversed) d.drawString("- REVERSED -", CX, 41);
+  else divider(44, 30);
+
+  // Body, vertically centered between the header and the footer.
+  d.setFont(&fonts::FreeSerif9pt7b);
+  const char* text = reversed ? DETAILS[idx].reversed : DETAILS[idx].upright;
+  auto lines = wrapLines(String(text), 176);
+  const int lineH = 16, top = 52, bottom = 164;
+  int y = top + (bottom - top - (int)lines.size() * lineH) / 2;
+  for (const String& line : lines) {
+    d.drawString(line.c_str(), CX, y);
+    y += lineH;
+  }
+
+  d.setFont(&fonts::Font0);
+  divider(168, 40);
+  d.setTextSize(2);
+  d.drawString("PRESS TO RETURN", CX, 174);
+  endFrame();
+}
+
 static void showCard() {
   drawCardImagePage(curCard, curReversed);
   screen = Screen::Card;
+}
+
+static void showDetails() {
+  drawDetailsPage(curCard, curReversed);
+  screen = Screen::Details;
 }
 
 static void drawSleeping() {
@@ -549,8 +609,16 @@ void loop() {
 
   if (M5.BtnEXT.wasPressed() || M5.BtnB.wasPressed()) {
     lastInput = now;
-    if (screen == Screen::Card) drawWaiting();
+    if (screen == Screen::Card) showDetails();
+    else if (screen == Screen::Details) drawWaiting();
     else turnCard();
+  }
+
+  // Rolling the wheel flips between the card and its details.
+  if (M5.BtnA.wasPressed() || M5.BtnC.wasPressed()) {
+    lastInput = now;
+    if (screen == Screen::Card) showDetails();
+    else if (screen == Screen::Details) showCard();
   }
 
   // Ignore the power press that turned the device on.
