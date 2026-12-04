@@ -286,8 +286,12 @@ inline RiseSet moonRiseSet(int year, int month, int day,
       int64_t when = t - step + (int64_t)(step * prev / (prev - cur));
       Civil local = lisbonTime(when);
       int minutes = local.hour * 60 + local.minute;
-      if (prev < 0 && rs.rise < 0) rs.rise = minutes;
-      if (prev >= 0 && rs.set < 0) rs.set = minutes;
+      if (prev < 0 && rs.rise < 0) {
+        rs.rise = minutes;
+      }
+      if (prev >= 0 && rs.set < 0) {
+        rs.set = minutes;
+      }
     }
     prev = cur;
   }
@@ -354,8 +358,9 @@ inline void heliocentric(int b, double d, double& x, double& y, double& z) {
     Elements el = planetElements(b, d);
     const double M = rev(el.M);
     double E = M + el.e / DEG * std::sin(M * DEG) * (1 + el.e * std::cos(M * DEG));
-    for (int k = 0; k < 6; k++)
+    for (int k = 0; k < 6; k++) {
       E = E - (E - el.e / DEG * std::sin(E * DEG) - M) / (1 - el.e * std::cos(E * DEG));
+    }
     const double xv = el.a * (std::cos(E * DEG) - el.e);
     const double yv = el.a * std::sqrt(1 - el.e * el.e) * std::sin(E * DEG);
     const double v = std::atan2(yv, xv) / DEG;
@@ -396,10 +401,14 @@ inline void heliocentric(int b, double d, double& x, double& y, double& z) {
 // Geocentric ecliptic longitude of any body, of date, in degrees.
 inline double bodyLongitude(int b, int64_t utc) {
   const double d = daysSince2000(utc);
-  if (b == MOON) return moonPosition(utc).lon;
+  if (b == MOON) {
+    return moonPosition(utc).lon;
+  }
   double sunLon, sunR;
   sunPosition(d, sunLon, sunR);
-  if (b == SUN) return sunLon;
+  if (b == SUN) {
+    return sunLon;
+  }
   double x, y, z;
   heliocentric(b, d, x, y, z);
   x += sunR * std::cos(sunLon * DEG);
@@ -413,8 +422,11 @@ inline double angleDiff(double a, double b) { return rev(a - b + 180) - 180; }
 // Bit mask of retrograde planets (1 << Body), from the motion over one day.
 inline unsigned retrogradeMask(int64_t utc) {
   unsigned mask = 0;
-  for (int b = MERCURY; b <= PLUTO; b++)
-    if (angleDiff(bodyLongitude(b, utc + 43200), bodyLongitude(b, utc - 43200)) < 0) mask |= 1u << b;
+  for (int b = MERCURY; b <= PLUTO; b++) {
+    if (angleDiff(bodyLongitude(b, utc + 43200), bodyLongitude(b, utc - 43200)) < 0) {
+      mask |= 1u << b;
+    }
+  }
   return mask;
 }
 
@@ -425,7 +437,11 @@ template <typename F>
 inline int64_t bisect(F f, int64_t t0, int64_t t1) {
   while (t1 - t0 > 20) {
     int64_t mid = t0 + (t1 - t0) / 2;
-    if (f(mid) < 0) t0 = mid; else t1 = mid;
+    if (f(mid) < 0) {
+      t0 = mid;
+    } else {
+      t1 = mid;
+    }
   }
   return t0 + (t1 - t0) / 2;
 }
@@ -435,7 +451,9 @@ inline int64_t nextMoonIngress(int64_t utc) {
   const double target = (std::floor(moonPosition(utc).lon / 30.0) + 1) * 30.0;
   auto f = [&](int64_t t) { return angleDiff(moonPosition(t).lon, target); };
   int64_t t = utc;
-  while (f(t + 3600) < 0) t += 3600;  // the Moon moves ~0.5 degrees an hour
+  while (f(t + 3600) < 0) {  // the Moon moves ~0.5 degrees an hour
+    t += 3600;
+  }
   return bisect(f, t, t + 3600);
 }
 
@@ -444,7 +462,9 @@ inline int64_t prevMoonIngress(int64_t utc) {
   const double target = std::floor(moonPosition(utc).lon / 30.0) * 30.0;
   auto f = [&](int64_t t) { return angleDiff(moonPosition(t).lon, target); };
   int64_t t = utc;
-  while (f(t - 3600) >= 0) t -= 3600;
+  while (f(t - 3600) >= 0) {
+    t -= 3600;
+  }
   return bisect(f, t - 3600, t);
 }
 
@@ -459,13 +479,19 @@ inline int64_t voidOfCourseStart(int64_t utc, int64_t ingress) {
 
   // Positions are computed once per hour step and reused for every aspect.
   double lon1[BODY_COUNT], lon0[BODY_COUNT];
-  for (int b = 0; b < BODY_COUNT; b++) lon1[b] = bodyLongitude(b, ingress);
+  for (int b = 0; b < BODY_COUNT; b++) {
+    lon1[b] = bodyLongitude(b, ingress);
+  }
   for (int64_t t1 = ingress; t1 > signStart; t1 -= step) {
     const int64_t t0 = t1 - step > signStart ? t1 - step : signStart;
-    for (int b = 0; b < BODY_COUNT; b++) lon0[b] = bodyLongitude(b, t0);
+    for (int b = 0; b < BODY_COUNT; b++) {
+      lon0[b] = bodyLongitude(b, t0);
+    }
     int64_t best = -1;
     for (int b = SUN; b <= PLUTO; b++) {
-      if (b == MOON) continue;
+      if (b == MOON) {
+        continue;
+      }
       for (double asp : ASPECTS) {
         const double f0 = angleDiff(lon0[MOON] - lon0[b], asp);
         const double f1 = angleDiff(lon1[MOON] - lon1[b], asp);
@@ -473,12 +499,18 @@ inline int64_t voidOfCourseStart(int64_t utc, int64_t ingress) {
         if (f0 < 0 && f1 >= 0 && f1 - f0 < 90) {
           auto f = [&](int64_t t) { return angleDiff(moonPosition(t).lon - bodyLongitude(b, t), asp); };
           const int64_t hit = bisect(f, t0, t1);
-          if (hit > best) best = hit;
+          if (hit > best) {
+            best = hit;
+          }
         }
       }
     }
-    if (best >= 0) return best;
-    for (int b = 0; b < BODY_COUNT; b++) lon1[b] = lon0[b];
+    if (best >= 0) {
+      return best;
+    }
+    for (int b = 0; b < BODY_COUNT; b++) {
+      lon1[b] = lon0[b];
+    }
   }
   return signStart;
 }
@@ -497,7 +529,9 @@ inline Lunation nextLunation(int64_t utc) {
   const double target = l.full ? 180 : 0;
   auto f = [&](int64_t t) { return angleDiff(moonInfo(t).elongation, target); };
   int64_t t = utc;
-  while (f(t + 6 * 3600) < 0) t += 6 * 3600;  // elongation grows ~3 degrees in 6 hours
+  while (f(t + 6 * 3600) < 0) {  // elongation grows ~3 degrees in 6 hours
+    t += 6 * 3600;
+  }
   l.time = bisect(f, t, t + 6 * 3600);
   l.lon = moonPosition(l.time).lon;
   return l;

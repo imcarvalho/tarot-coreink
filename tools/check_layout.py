@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Check that every card's text fits on screen, without flashing the device.
 
-Uses the same word-wrapping as src/main.cpp and the real glyph widths of the
+Uses the same word-wrapping as src/ui.cpp and the real glyph widths of the
 fonts (read from the M5GFX library that PlatformIO downloaded into .pio/).
 Run it after editing src/cards.h or src/card_details.h:
 
     python3 tools/check_layout.py
 
-Keep the numbers below in sync with the layout constants in src/main.cpp.
+Keep the numbers below in sync with the layout constants in src/screens_cards.cpp.
 """
 import re
 import sys
@@ -42,7 +42,7 @@ def width_fn(font: dict[str, int] | None):
 
 
 def wrap(text: str, max_w: int, width) -> list[str]:
-    """Mirror of wrapLines() in src/main.cpp."""
+    """Mirror of wrapLines() in src/ui.cpp."""
     lines, line = [], ""
     for word in text.split(" "):
         while width(word) > max_w:

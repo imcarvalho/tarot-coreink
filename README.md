@@ -74,7 +74,12 @@ To use your own deck, put one image per card in a folder, named so they sort in 
 
 ## Files
 
-- `src/main.cpp` - screens, daily draw logic, power handling
+- `src/main.cpp` - screen navigation, daily draw, buttons and power
+- `src/screens_cards.cpp` - home, card, details and sleep screens
+- `src/screens_sky.cpp` - the moon page and the sky page
+- `src/ui.cpp` - drawing basics shared by every screen (frames, borders, text wrapping)
+- `src/symbols.cpp` - line-art symbols (the home and sleep decorations, and the unused Major Arcana symbol page)
+- `src/clock.cpp` - the RTC (kept in UTC) and today's Porto date
 - `src/cards.h` - the 78 cards: numeral, name, upright and reversed meanings
 - `src/card_details.h` - the longer upright and reversed readings for the details page
 - `src/card_images.h` - generated bitmaps (do not edit by hand)

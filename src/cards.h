@@ -9,7 +9,7 @@ struct Card {
 
 // The full deck, in the same order as the images in art/rws (00-77).
 // Major Arcana first, then Wands, Cups, Swords and Pentacles (Ace to King).
-static const Card DECK[] = {
+inline const Card DECK[] = {  // inline: one copy shared by every file
   {"0",     "THE FOOL",           "beginnings, leap of faith, freedom", "reckless, hesitant, naive"},
   {"I",     "THE MAGICIAN",       "will, skill, making it real",         "trickery, untapped talent"},
   {"II",    "THE HIGH PRIESTESS", "intuition, mystery, inner voice",    "secrets, disconnect, noise"},

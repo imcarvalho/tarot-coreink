@@ -29,7 +29,9 @@ int main(int argc, char** argv) {
   } else {
     for (int64_t t = from; t < to; t += 29 * 3600) {
       printf("%lld", (long long)t);
-      for (int b = 0; b < BODY_COUNT; b++) printf(" %.4f", bodyLongitude(b, t));
+      for (int b = 0; b < BODY_COUNT; b++) {
+        printf(" %.4f", bodyLongitude(b, t));
+      }
       const int64_t ingress = nextMoonIngress(t);
       const Lunation l = nextLunation(t);
       const Decan dc = decanOf(bodyLongitude(SUN, t));
