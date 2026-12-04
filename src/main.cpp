@@ -2,8 +2,10 @@
 //
 // Top button or pressing the wheel: home -> card -> details -> home.
 // Rolling the wheel (up/down) on a card switches between the card and its details.
-// One card per day: once drawn, today's card stays until midnight (RTC date,
+// One card per day: once drawn, today's card stays until midnight (Porto time,
 // saved in flash so it survives power off). The next day a new one can be drawn.
+// Rolling the wheel on the home screen opens The Heavens: tonight's moon phase,
+// its zodiac sign, and moonrise/moonset in Porto. Press to go back.
 // Power button (side): turns off right away. Press power again to turn on.
 // After IDLE_TIMEOUT_MS with no input it turns itself off.
 // On battery "off" really cuts the power; on USB the power can't be cut, so the
@@ -17,6 +19,11 @@
 #include "cards.h"
 #include "card_images.h"
 #include "card_details.h"
+#include "astro.h"
+
+#ifndef BUILD_EPOCH
+#error "BUILD_EPOCH is set by build_src_flags in platformio.ini"
+#endif
 
 static constexpr int W = 200;
 static constexpr int CX = W / 2;
@@ -24,7 +31,7 @@ static constexpr uint32_t IDLE_TIMEOUT_MS = 60 * 1000;
 static constexpr int FULL_REFRESH_EVERY = 5;   // clears e-ink "ghosting"
 static constexpr uint8_t REVERSED_CHANCE = 77; // out of 256, ~30%
 
-enum class Screen { Waiting, Card, Details, Sleeping };
+enum class Screen { Waiting, Card, Details, Heavens, Sleeping };
 static Screen screen = Screen::Waiting;
 static uint32_t lastInput = 0;
 static uint32_t bootMs = 0;
@@ -336,35 +343,39 @@ static void drawSymbol(int idx, int cx, int cy, float r, bool flip) {
 
 // ---------------------------------------------------------------- date
 
-static uint32_t todayKey() {
+// The RTC holds UTC; Porto local time (with summer time) is derived from it.
+static int64_t nowUtc() {
   auto dt = M5.Rtc.getDateTime();
-  return dt.date.year * 10000u + dt.date.month * 100u + dt.date.date;
+  return astro::epochFromCivil(dt.date.year, dt.date.month, dt.date.date,
+                               dt.time.hours, dt.time.minutes, dt.time.seconds);
+}
+
+static void setRtcUtc(int64_t utc) {
+  astro::Civil c = astro::civilFromEpoch(utc);
+  m5::rtc_datetime_t dt;
+  dt.date = {(int16_t)c.year, (int8_t)c.month, (int8_t)c.day, (int8_t)c.weekday};
+  dt.time = {(int8_t)c.hour, (int8_t)c.minute, (int8_t)c.second};
+  M5.Rtc.setDateTime(dt);
+}
+
+static uint32_t todayKey() {
+  astro::Civil c = astro::lisbonTime(nowUtc());
+  return c.year * 10000u + c.month * 100u + c.day;
 }
 
 static bool drawnToday() { return drawnDay != 0 && drawnDay == todayKey(); }
 
 // The RTC keeps running while the CoreInk is off. If it was never set, or lost
-// power, set it from the time this firmware was compiled (the computer's local
-// time), so the day rolls over at local midnight.
+// power, set it from the time this firmware was built (BUILD_EPOCH, UTC).
 static void initClock() {
-  static const char MONTHS[] = "JanFebMarAprMayJunJulAugSepOctNovDec";
-  char mon[4] = {0};
-  int day, year, hh, mm, ss;
-  sscanf(__DATE__, "%3s %d %d", mon, &day, &year);
-  sscanf(__TIME__, "%d:%d:%d", &hh, &mm, &ss);
-  int month = (strstr(MONTHS, mon) - MONTHS) / 3 + 1;
-  uint32_t buildKey = year * 10000u + month * 100u + day;
-
-  if (M5.Rtc.getVoltLow() || todayKey() < buildKey) {
-    m5::rtc_datetime_t dt;
-    dt.date = {(int16_t)year, (int8_t)month, (int8_t)day, 0};
-    dt.time = {(int8_t)hh, (int8_t)mm, (int8_t)ss};
-    M5.Rtc.setDateTime(dt);
+  if (M5.Rtc.getVoltLow() || nowUtc() < (int64_t)BUILD_EPOCH) {
+    setRtcUtc(BUILD_EPOCH);
     Serial.println("RTC set from build time");
   }
-  auto now = M5.Rtc.getDateTime();
-  Serial.printf("RTC: %04d-%02d-%02d %02d:%02d:%02d\n", now.date.year, now.date.month,
-                now.date.date, now.time.hours, now.time.minutes, now.time.seconds);
+  astro::Civil u = astro::civilFromEpoch(nowUtc());
+  astro::Civil l = astro::lisbonTime(nowUtc());
+  Serial.printf("RTC: %04d-%02d-%02d %02d:%02d:%02d UTC, %02d:%02d Porto\n", u.year, u.month,
+                u.day, u.hour, u.minute, u.second, l.hour, l.minute);
 }
 
 // ---------------------------------------------------------------- screens
@@ -398,6 +409,82 @@ static void drawWaiting() {
   }
   endFrame();
   screen = Screen::Waiting;
+}
+
+static const char* const MONTH_ABBR[] = {"JAN", "FEB", "MAR", "APR", "MAY", "JUN",
+                                         "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"};
+
+// The Moon with its lit part white and its dark part a 50% gray dither.
+// elongation: Moon - Sun longitude (0 new, 90 first quarter, 180 full, 270 last).
+// Waxing moons are lit on the right, as seen from the northern hemisphere.
+static void drawMoon(int cx, int cy, int r, double elongation) {
+  auto& d = M5.Display;
+  const double c = cos(elongation * astro::DEG);
+  const bool waxing = elongation < 180;
+  for (int y = -r; y <= r; y++) {
+    const double w = sqrt((double)r * r - (double)y * y);
+    // Lit span along this row: [w*c, w] when waxing, [-w, -w*c] when waning.
+    const double litL = waxing ? w * c : -w, litR = waxing ? w : -w * c;
+    for (int x = (int)-w; x <= (int)w; x++) {
+      bool lit = x >= litL && x <= litR;
+      if (!lit && ((x + y) & 1)) d.drawPixel(cx + x, cy + y, TFT_BLACK);
+    }
+  }
+  d.drawCircle(cx, cy, r, TFT_BLACK);
+}
+
+static void dottedCircle(int cx, int cy, int r, int dots) {
+  for (int i = 0; i < dots; i++) {
+    float a = 2.0f * PI * i / dots;
+    M5.Display.fillRect(cx + (int)lroundf(cosf(a) * r), cy + (int)lroundf(sinf(a) * r), 2, 2,
+                        TFT_BLACK);
+  }
+}
+
+static void formatTime(char* out, size_t n, int minutes) {
+  if (minutes < 0) snprintf(out, n, "--:--");
+  else snprintf(out, n, "%02d:%02d", minutes / 60, minutes % 60);
+}
+
+// The Heavens: tonight's moon over Porto.
+static void drawHeavens() {
+  auto& d = M5.Display;
+  const int64_t utc = nowUtc();
+  const astro::Civil today = astro::lisbonTime(utc);
+  const astro::MoonInfo moon = astro::moonInfo(utc);
+  const astro::RiseSet rs = astro::moonRiseSet(today.year, today.month, today.day);
+
+  beginFrame();
+  drawBorder();
+
+  const int mx = CX, my = 52;
+  dottedCircle(mx, my, 37, 48);
+  dottedCircle(mx, my, 43, 60);
+  drawMoon(mx, my, 27, moon.elongation);
+
+  divider(101, 40);
+  d.setTextSize(2);
+  d.drawString("THE HEAVENS", CX, 106);
+
+  char line[48];
+  d.setTextSize(1);
+  snprintf(line, sizeof(line), "%d %s %d  -  %d%% LIT", today.day, MONTH_ABBR[today.month - 1],
+           today.year, (int)lround(moon.illumination * 100));
+  d.drawString(line, CX, 126);
+
+  d.setTextSize(2);
+  d.drawString(astro::phaseName(moon.phase), CX, 140);
+  snprintf(line, sizeof(line), "IN %s", astro::signName(moon.sign));
+  d.drawString(line, CX, 159);
+
+  char rise[12], set[12];
+  formatTime(rise, sizeof(rise), rs.rise);
+  formatTime(set, sizeof(set), rs.set);
+  snprintf(line, sizeof(line), "RISE %s   SET %s", rise, set);
+  d.setTextSize(1);
+  d.drawString(line, CX, 182);
+  endFrame();
+  screen = Screen::Heavens;
 }
 
 // 1-bit bitmap (bit set = black); reversed rotates it 180 degrees.
@@ -448,11 +535,9 @@ static void drawCardImagePage(int idx, bool reversed) {
   d.drawFastHLine(colX - 14, y + 3, 28, TFT_BLACK);
   drawWrapped(reversed ? c.reversed : c.upright, y + 11, 1, colW, 4, colX);
 
-  static const char* const MON[] = {"JAN", "FEB", "MAR", "APR", "MAY", "JUN",
-                                    "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"};
   char date[12];
   snprintf(date, sizeof(date), "%d %s", (int)(drawnDay % 100),
-           MON[(drawnDay / 100 % 100 + 11) % 12]);
+           MONTH_ABBR[(drawnDay / 100 % 100 + 11) % 12]);
   d.setTextSize(1);
   d.drawString(date, colX, 180);
   endFrame();
@@ -610,15 +695,17 @@ void loop() {
   if (M5.BtnEXT.wasPressed() || M5.BtnB.wasPressed()) {
     lastInput = now;
     if (screen == Screen::Card) showDetails();
-    else if (screen == Screen::Details) drawWaiting();
+    else if (screen == Screen::Details || screen == Screen::Heavens) drawWaiting();
     else turnCard();
   }
 
-  // Rolling the wheel flips between the card and its details.
+  // Rolling the wheel: card <-> details, home <-> The Heavens.
   if (M5.BtnA.wasPressed() || M5.BtnC.wasPressed()) {
     lastInput = now;
     if (screen == Screen::Card) showDetails();
     else if (screen == Screen::Details) showCard();
+    else if (screen == Screen::Waiting) drawHeavens();
+    else if (screen == Screen::Heavens) drawWaiting();
   }
 
   // Ignore the power press that turned the device on.
