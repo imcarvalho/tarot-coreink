@@ -2,7 +2,7 @@
 
 A one-card-a-day tarot deck for the [M5Stack CoreInk](https://docs.m5stack.com/en/core/coreink) e-ink device.
 
-Press a button to turn a card: the card image appears on the left, with its name and meaning on the right. Press again for a details page with a short reading. Cards can come up reversed (the image is shown upside down, with the reversed meaning). You get one draw per day: until midnight, the device keeps showing today's card.
+Scroll the wheel to turn a card: the card image appears on the left, with its name and meaning on the right. Scroll again for a details page with a short reading. Cards can come up reversed (the image is shown upside down, with the reversed meaning). You get one draw per day: until midnight, the device keeps showing today's card.
 
 ![All 78 cards as they look on the e-ink display](art/preview/_all.png)
 
@@ -10,15 +10,16 @@ Press a button to turn a card: the card image appears on the left, with its name
 
 | Button | Action |
 | --- | --- |
-| Top button or pressing the wheel | Home -> card -> details -> home (the first press of the day draws the card) |
-| Rolling the wheel up or down | On a card: switch between the card and its details. On the home screen: open The Heavens; roll again to switch between the moon and the sky page (press to go back) |
+| Rolling the wheel down, or the top button | Next page: home -> card -> details -> moon -> sky -> home (landing on the card for the first time each day draws it) |
+| Rolling the wheel up | Previous page |
+| Pressing the wheel | Back to home (on home it turns the card) |
 | Power button (side) | Turn off. Press again to turn on |
 
 After 60 seconds without input it turns itself off. On battery the power is really cut; on USB the chip goes into deep sleep and the power button wakes it.
 
 ## The Heavens
 
-Roll the wheel on the home screen to see tonight's moon: a drawing of its current phase, the date and how much of it is lit, the phase name, the zodiac sign the Moon is in (tropical), and moonrise and moonset times in Porto.
+Scroll past the card's details to see tonight's moon: a drawing of its current phase, the date and how much of it is lit, the phase name, the zodiac sign the Moon is in (tropical), and moonrise and moonset times in Porto.
 
 Roll again for the sky page, modeled on an astrological almanac:
 

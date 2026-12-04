@@ -36,11 +36,11 @@ void drawHome(bool drawnToday) {
   if (drawnToday) {
     d.drawString("TODAY'S CARD", CX, 148);
     divider(168, 40);
-    d.drawString("PRESS TO SEE", CX, 174);
+    d.drawString("SCROLL TO SEE", CX, 174);
   } else {
     d.drawString("THE CARD WAITS", CX, 148);
     divider(168, 40);
-    d.drawString("PRESS TO TURN", CX, 174);
+    d.drawString("SCROLL TO TURN", CX, 174);
   }
   endFrame();
 }
@@ -151,7 +151,7 @@ void drawDetailsPage(int idx, bool reversed) {
   d.setFont(&fonts::Font0);
   divider(168, 40);
   d.setTextSize(2);
-  d.drawString("PRESS TO RETURN", CX, 174);
+  d.drawString("SCROLL FOR SKY", CX, 174);
   endFrame();
 }
 

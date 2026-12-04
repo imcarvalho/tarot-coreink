@@ -1,13 +1,14 @@
 // Tarot on the M5Stack CoreInk - v2
 //
-// Top button or pressing the wheel: home -> card -> details -> home.
-// Rolling the wheel (up/down) on a card switches between the card and its details.
+// Every page is one step of a single loop, walked by rolling the wheel:
+// home -> card -> details -> The Heavens (moon) -> sky -> home again.
+// Roll down (or press the top button) for the next page, roll up for the previous.
+// Pressing the wheel goes straight back home (on home it turns the card).
 // One card per day: once drawn, today's card stays until midnight (Porto time,
 // saved in flash so it survives power off). The next day a new one can be drawn.
-// Rolling the wheel on the home screen opens The Heavens: tonight's moon phase,
-// its zodiac sign, and moonrise/moonset in Porto. Roll again for the sky page
-// (void of course, retrogrades, next lunation, day ruler, the Sun's decan card).
-// Press to go back home.
+// The Heavens shows tonight's moon phase, its zodiac sign, and moonrise/moonset
+// in Porto; the sky page shows void of course, retrogrades, next lunation, day
+// ruler and the Sun's decan card.
 // Power button (side): turns off right away. Press power again to turn on.
 // After IDLE_TIMEOUT_MS with no input it turns itself off.
 // On battery "off" really cuts the power; on USB the power can't be cut, so the
@@ -78,26 +79,34 @@ static void turnCard() {
   show(Screen::Card);
 }
 
-// Press (top button or wheel): home -> card -> details -> home; moon/sky -> home.
-static void onPress() {
-  switch (screen) {
-    case Screen::Card: show(Screen::Details); break;
-    case Screen::Details:
-    case Screen::Moon:
-    case Screen::Sky: show(Screen::Home); break;
-    default: turnCard(); break;
+// The pages in scroll order; the loop wraps around at both ends.
+static constexpr Screen PAGES[] = {Screen::Home, Screen::Card, Screen::Details,
+                                   Screen::Moon, Screen::Sky};
+static constexpr int PAGE_COUNT = sizeof(PAGES) / sizeof(PAGES[0]);
+
+// Shows the page `step` places away from the current one (+1 next, -1 previous).
+// Landing on the card draws it if today's card wasn't drawn yet.
+static void scroll(int step) {
+  int cur = 0;
+  for (int i = 0; i < PAGE_COUNT; i++) {
+    if (PAGES[i] == screen) {
+      cur = i;
+    }
+  }
+  Screen next = PAGES[(cur + step + PAGE_COUNT) % PAGE_COUNT];
+  if (next == Screen::Card) {
+    turnCard();
+  } else {
+    show(next);
   }
 }
 
-// Roll (wheel up or down): card <-> details, home -> moon, moon <-> sky.
-static void onRoll() {
-  switch (screen) {
-    case Screen::Card: show(Screen::Details); break;
-    case Screen::Details: show(Screen::Card); break;
-    case Screen::Home: show(Screen::Moon); break;
-    case Screen::Moon: show(Screen::Sky); break;
-    case Screen::Sky: show(Screen::Moon); break;
-    default: break;
+// Wheel press: back home from anywhere; on home it turns the card.
+static void onPress() {
+  if (screen == Screen::Home) {
+    scroll(+1);
+  } else {
+    show(Screen::Home);
   }
 }
 
@@ -139,14 +148,20 @@ void loop() {
   M5.update();
   uint32_t now = millis();
 
-  if (M5.BtnEXT.wasPressed() || M5.BtnB.wasPressed()) {
+  if (M5.BtnB.wasPressed()) {
     lastInput = now;
     onPress();
   }
 
-  if (M5.BtnA.wasPressed() || M5.BtnC.wasPressed()) {
+  // Wheel down or top button: next page. Wheel up: previous page.
+  if (M5.BtnC.wasPressed() || M5.BtnEXT.wasPressed()) {
     lastInput = now;
-    onRoll();
+    scroll(+1);
+  }
+
+  if (M5.BtnA.wasPressed()) {
+    lastInput = now;
+    scroll(-1);
   }
 
   // Debug over USB serial: 'm' opens the moon page, 's' the sky page.
