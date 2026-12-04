@@ -5,7 +5,9 @@
 // One card per day: once drawn, today's card stays until midnight (Porto time,
 // saved in flash so it survives power off). The next day a new one can be drawn.
 // Rolling the wheel on the home screen opens The Heavens: tonight's moon phase,
-// its zodiac sign, and moonrise/moonset in Porto. Press to go back.
+// its zodiac sign, and moonrise/moonset in Porto. Roll again for the sky page
+// (void of course, retrogrades, next lunation, day ruler, the Sun's decan card).
+// Press to go back home.
 // Power button (side): turns off right away. Press power again to turn on.
 // After IDLE_TIMEOUT_MS with no input it turns itself off.
 // On battery "off" really cuts the power; on USB the power can't be cut, so the
@@ -31,7 +33,7 @@ static constexpr uint32_t IDLE_TIMEOUT_MS = 60 * 1000;
 static constexpr int FULL_REFRESH_EVERY = 5;   // clears e-ink "ghosting"
 static constexpr uint8_t REVERSED_CHANCE = 77; // out of 256, ~30%
 
-enum class Screen { Waiting, Card, Details, Heavens, Sleeping };
+enum class Screen { Waiting, Card, Details, Heavens, Sky, Sleeping };
 static Screen screen = Screen::Waiting;
 static uint32_t lastInput = 0;
 static uint32_t bootMs = 0;
@@ -487,6 +489,78 @@ static void drawHeavens() {
   screen = Screen::Heavens;
 }
 
+static const char* const WEEKDAY_ABBR[] = {"SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"};
+
+// "SAT 08:12" in Porto time.
+static void formatWhen(char* out, size_t n, int64_t utc) {
+  astro::Civil c = astro::lisbonTime(utc);
+  snprintf(out, n, "%s %02d:%02d", WEEKDAY_ABBR[c.weekday], c.hour, c.minute);
+}
+
+// The sky page: the Moon's course through its sign, retrogrades, the next
+// lunation, the day's ruler and the Sun's decan card.
+static void drawSky() {
+  auto& d = M5.Display;
+  const uint32_t t0 = millis();
+  const int64_t utc = nowUtc();
+  const astro::Civil now = astro::lisbonTime(utc);
+  const astro::MoonInfo moon = astro::moonInfo(utc);
+  const int64_t ingress = astro::nextMoonIngress(utc);
+  const int64_t voidFrom = astro::voidOfCourseStart(utc, ingress);
+  const unsigned rx = astro::retrogradeMask(utc);
+  const astro::Lunation lun = astro::nextLunation(utc);
+  const astro::Decan decan = astro::decanOf(astro::bodyLongitude(astro::SUN, utc));
+  Serial.printf("sky computed in %lu ms\n", (unsigned long)(millis() - t0));
+
+  beginFrame();
+  drawBorder();
+  char line[48], when[16];
+
+  d.setTextSize(2);
+  snprintf(line, sizeof(line), "TODAY %02d:%02d", now.hour, now.minute);
+  d.drawString(line, CX, 11);
+  d.setTextSize(1);
+  d.drawString("PORTO", CX, 30);
+  divider(43, 40);
+
+  d.drawString("MOON IN", CX, 48);
+  d.setTextSize(2);
+  d.drawString(astro::signName(moon.sign), CX, 59);
+  d.setTextSize(1);
+  snprintf(line, sizeof(line), "%s %d%%", astro::phaseName(moon.phase),
+           (int)lround(moon.illumination * 100));
+  d.drawString(line, CX, 79);
+  formatWhen(when, sizeof(when), ingress);
+  snprintf(line, sizeof(line), "UNTIL %s", when);
+  d.drawString(line, CX, 90);
+  formatWhen(when, sizeof(when), voidFrom);
+  snprintf(line, sizeof(line), "VOID FROM %s", when);
+  d.drawString(line, CX, 101);
+
+  String rxLine = "RX:";
+  for (int b = astro::MERCURY; b <= astro::PLUTO; b++)
+    if (rx & (1u << b)) rxLine += String(" ") + astro::bodyAbbr(b);
+  if (!rx) rxLine += " NONE";
+  d.drawString(rxLine.c_str(), CX, 112);
+  divider(125, 40);
+
+  astro::Civil lc = astro::lisbonTime(lun.time);
+  snprintf(line, sizeof(line), "%s %d %s", lun.full ? "FULL MOON" : "NEW MOON", lc.day,
+           MONTH_ABBR[lc.month - 1]);
+  d.drawString(line, CX, 130);
+  snprintf(line, sizeof(line), "AT %d %s %02d:%02d", (int)fmod(lun.lon, 30.0),
+           astro::signName((int)(lun.lon / 30)), lc.hour, lc.minute);
+  d.drawString(line, CX, 141);
+
+  snprintf(line, sizeof(line), "DAY OF %s", astro::bodyName(astro::dayRuler(now.weekday)));
+  d.drawString(line, CX, 152);
+  snprintf(line, sizeof(line), "SUN: %s DECAN", astro::bodyName(decan.ruler));
+  d.drawString(line, CX, 163);
+  d.drawString(DECK[decan.cardIndex].name, CX, 174);
+  endFrame();
+  screen = Screen::Sky;
+}
+
 // 1-bit bitmap (bit set = black); reversed rotates it 180 degrees.
 static void drawCardImage(int idx, int x0, int y0, bool flip) {
   auto& d = M5.Display;
@@ -695,17 +769,29 @@ void loop() {
   if (M5.BtnEXT.wasPressed() || M5.BtnB.wasPressed()) {
     lastInput = now;
     if (screen == Screen::Card) showDetails();
-    else if (screen == Screen::Details || screen == Screen::Heavens) drawWaiting();
+    else if (screen == Screen::Details || screen == Screen::Heavens || screen == Screen::Sky)
+      drawWaiting();
     else turnCard();
   }
 
-  // Rolling the wheel: card <-> details, home <-> The Heavens.
+  // Rolling the wheel: card <-> details, home -> moon, moon <-> sky.
   if (M5.BtnA.wasPressed() || M5.BtnC.wasPressed()) {
     lastInput = now;
     if (screen == Screen::Card) showDetails();
     else if (screen == Screen::Details) showCard();
     else if (screen == Screen::Waiting) drawHeavens();
-    else if (screen == Screen::Heavens) drawWaiting();
+    else if (screen == Screen::Heavens) drawSky();
+    else if (screen == Screen::Sky) drawHeavens();
+  }
+
+  // Debug over USB serial: 'm' opens the moon page, 's' the sky page.
+  if (Serial.available()) {
+    int c = Serial.read();
+    if (c == 'm' || c == 's') {
+      lastInput = now;
+      if (c == 'm') drawHeavens();
+      else drawSky();
+    }
   }
 
   // Ignore the power press that turned the device on.

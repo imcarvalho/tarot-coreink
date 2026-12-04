@@ -11,7 +11,7 @@ Press a button to turn a card: the card image appears on the left, with its name
 | Button | Action |
 | --- | --- |
 | Top button or pressing the wheel | Home -> card -> details -> home (the first press of the day draws the card) |
-| Rolling the wheel up or down | On a card: switch between the card and its details. On the home screen: open The Heavens (press to go back) |
+| Rolling the wheel up or down | On a card: switch between the card and its details. On the home screen: open The Heavens; roll again to switch between the moon and the sky page (press to go back) |
 | Power button (side) | Turn off. Press again to turn on |
 
 After 60 seconds without input it turns itself off. On battery the power is really cut; on USB the chip goes into deep sleep and the power button wakes it.
@@ -20,7 +20,19 @@ After 60 seconds without input it turns itself off. On battery the power is real
 
 Roll the wheel on the home screen to see tonight's moon: a drawing of its current phase, the date and how much of it is lit, the phase name, the zodiac sign the Moon is in (tropical), and moonrise and moonset times in Porto.
 
-The calculations live in `src/astro.h` (Paul Schlyter's method for the Sun and Moon). `tools/test_astro.py` compiles them on your computer and compares them with [PyEphem](https://rhodesmill.org/pyephem/) day by day; for 2026-2030 the Moon's position is within 0.1 degrees and rise/set times within 1 minute.
+Roll again for the sky page, modeled on an astrological almanac:
+
+- the time and place, and the Moon's sign, phase and illumination
+- **UNTIL**: when the Moon enters the next sign
+- **VOID FROM**: when the Moon goes void of course (its last exact aspect, conjunction, sextile, square, trine or opposition, to the Sun or a planet before it changes sign)
+- **RX**: the planets currently retrograde
+- the next new or full moon, with its degree, sign and time
+- the planet ruling the day of the week
+- the Sun's decan and its Minor Arcana card (Golden Dawn attribution), from this same deck
+
+All times are Porto time. The calculations live in `src/astro.h`: the Moon uses the main terms of Meeus' lunar series (*Astronomical Algorithms*, chapter 47), the Sun and planets Paul Schlyter's method. Over 2026-2030, compared with [PyEphem](https://rhodesmill.org/pyephem/): the Moon within 0.005 degrees, planets within 0.03, sign changes within a minute, void of course within a few minutes, moonrise/moonset within 1 minute. The sky page takes about a third of a second to compute on the CoreInk.
+
+`tools/test_astro.py` runs that comparison:
 
 ```sh
 pip install ephem
@@ -28,6 +40,8 @@ python3 tools/test_astro.py 2026 2030
 ```
 
 To use another place, change `PORTO_LAT` / `PORTO_LON` in `src/astro.h` (and `lisbonOffset()` if it is in another time zone).
+
+For debugging, sending `m` or `s` over the USB serial port (`pio device monitor`) opens the moon or the sky page.
 
 ## How the daily draw works
 
@@ -64,7 +78,7 @@ To use your own deck, put one image per card in a folder, named so they sort in 
 - `src/cards.h` - the 78 cards: numeral, name, upright and reversed meanings
 - `src/card_details.h` - the longer upright and reversed readings for the details page
 - `src/card_images.h` - generated bitmaps (do not edit by hand)
-- `src/astro.h` - dates, Porto time and the Moon (phase, sign, rise and set)
+- `src/astro.h` - dates, Porto time, the Moon, the planets, void of course, lunations and decans
 - `tools/convert_cards.py` - image converter
 - `tools/test_astro.py`, `tools/astro_dump.cpp` - checks `src/astro.h` against PyEphem
 - `tools/check_layout.py` - checks that every card's text fits on screen (run it after editing the texts; needs one `pio run` first for the fonts)
