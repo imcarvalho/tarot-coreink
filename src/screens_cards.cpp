@@ -1,4 +1,4 @@
-// The tarot screens: home, card, details and sleep.
+// The tarot screens: card, details and sleep.
 
 #include "screens.h"
 
@@ -12,38 +12,6 @@ static_assert(CARD_IMAGE_COUNT == CARD_COUNT,
               "card_images.h does not match cards.h: rerun tools/convert_cards.py");
 static_assert(sizeof(DETAILS) / sizeof(DETAILS[0]) == CARD_COUNT,
               "card_details.h must have one entry per card in cards.h");
-
-void drawHome(bool drawnToday) {
-  auto& d = M5.Display;
-  beginFrame();
-  drawBorder();
-
-  // A field of small crosses around the wheel.
-  const int wx = CX, wy = 72, wr = 34;
-  for (int y = 18; y <= 130; y += 14) {
-    for (int x = 16; x <= 184; x += 14) {
-      int dx = x - wx, dy = y - wy;
-      if (dx * dx + dy * dy < (wr + 12) * (wr + 12)) {
-        continue;
-      }
-      d.drawFastHLine(x - 2, y, 5, TFT_BLACK);
-      d.drawFastVLine(x, y - 2, 5, TFT_BLACK);
-    }
-  }
-  drawWheel(wx, wy, wr);
-
-  d.setTextSize(2);
-  if (drawnToday) {
-    d.drawString("TODAY'S CARD", CX, 148);
-    divider(168, 40);
-    d.drawString("SCROLL TO SEE", CX, 174);
-  } else {
-    d.drawString("THE CARD WAITS", CX, 148);
-    divider(168, 40);
-    d.drawString("SCROLL TO TURN", CX, 174);
-  }
-  endFrame();
-}
 
 // 1-bit bitmap (bit set = black); reversed rotates it 180 degrees.
 static void drawCardImage(int idx, int x0, int y0, bool flip) {

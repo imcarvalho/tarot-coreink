@@ -1,6 +1,6 @@
 #pragma once
-// Geometric line-art symbols. The wheel and dotted rings decorate the home and
-// sleep screens; the Major Arcana symbols and the symbol page are kept for a
+// Geometric line-art symbols. The dotted rings decorate the sleep screen and the
+// wheel is currently unused; the Major Arcana symbols and the symbol page are kept for a
 // possible future card page and are not used at the moment.
 
 // An eight-spoked wheel of radius r centered on (cx, cy).

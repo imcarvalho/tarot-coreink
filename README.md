@@ -2,7 +2,7 @@
 
 A one-card-a-day tarot deck for the [M5Stack CoreInk](https://docs.m5stack.com/en/core/coreink) e-ink device.
 
-Scroll the wheel to turn a card: the card image appears on the left, with its name and meaning on the right. Scroll again for a details page with a short reading. Cards can come up reversed (the image is shown upside down, with the reversed meaning). You get one draw per day: until midnight, the device keeps showing today's card.
+Turn it on and today's card is there right away: the card image appears on the left, with its name and meaning on the right. Scroll for a details page with a short reading. Cards can come up reversed (the image is shown upside down, with the reversed meaning). You get one draw per day: until midnight, the device keeps showing today's card.
 
 ![All 78 cards as they look on the e-ink display](art/preview/_all.png)
 
@@ -10,9 +10,9 @@ Scroll the wheel to turn a card: the card image appears on the left, with its na
 
 | Button | Action |
 | --- | --- |
-| Rolling the wheel down, or the top button | Next page: home -> card -> details -> moon -> sky -> home (landing on the card for the first time each day draws it) |
+| Rolling the wheel down, or the top button | Next page: card -> details -> moon -> sky -> card |
 | Rolling the wheel up | Previous page |
-| Pressing the wheel | Back to home (on home it turns the card) |
+| Pressing the wheel | Back to the card |
 | Power button (side) | Turn off. Press again to turn on |
 
 After 60 seconds without input it turns itself off. On battery the power is really cut; on USB the chip goes into deep sleep and the power button wakes it.
@@ -76,10 +76,10 @@ To use your own deck, put one image per card in a folder, named so they sort in 
 ## Files
 
 - `src/main.cpp` - screen navigation, daily draw, buttons and power
-- `src/screens_cards.cpp` - home, card, details and sleep screens
+- `src/screens_cards.cpp` - card, details and sleep screens
 - `src/screens_sky.cpp` - the moon page and the sky page
 - `src/ui.cpp` - drawing basics shared by every screen (frames, borders, text wrapping)
-- `src/symbols.cpp` - line-art symbols (the home and sleep decorations, and the unused Major Arcana symbol page)
+- `src/symbols.cpp` - line-art symbols (the sleep decoration, and the unused Major Arcana symbol page)
 - `src/clock.cpp` - the RTC (kept in UTC) and today's Porto date
 - `src/cards.h` - the 78 cards: numeral, name, upright and reversed meanings
 - `src/card_details.h` - the longer upright and reversed readings for the details page

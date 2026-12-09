@@ -1,9 +1,10 @@
 // Tarot on the M5Stack CoreInk - v2
 //
-// Every page is one step of a single loop, walked by rolling the wheel:
-// home -> card -> details -> The Heavens (moon) -> sky -> home again.
+// Turning it on shows today's card right away (drawing it if it's the first
+// time today). Every page is one step of a single loop, walked by rolling the
+// wheel: card -> details -> The Heavens (moon) -> sky -> card again.
 // Roll down (or press the top button) for the next page, roll up for the previous.
-// Pressing the wheel goes straight back home (on home it turns the card).
+// Pressing the wheel goes straight back to the card.
 // One card per day: once drawn, today's card stays until midnight (Porto time,
 // saved in flash so it survives power off). The next day a new one can be drawn.
 // The Heavens shows tonight's moon phase, its zodiac sign, and moonrise/moonset
@@ -31,8 +32,8 @@ static constexpr uint32_t IDLE_TIMEOUT_MS = 60 * 1000;
 static constexpr uint8_t REVERSED_CHANCE = 77;      // out of 256, ~30%
 static constexpr gpio_num_t PWR_BTN = GPIO_NUM_27;  // CoreInk power button, active low
 
-enum class Screen { Home, Card, Details, Moon, Sky, Sleeping };
-static Screen screen = Screen::Home;
+enum class Screen { Card, Details, Moon, Sky, Sleeping };
+static Screen screen = Screen::Card;
 static uint32_t lastInput = 0;
 static uint32_t bootMs = 0;
 
@@ -48,7 +49,6 @@ static bool drawnToday() { return drawnDay != 0 && drawnDay == todayKey(); }
 
 static void show(Screen s) {
   switch (s) {
-    case Screen::Home: drawHome(drawnToday()); break;
     case Screen::Card: drawCardPage(curCard, curReversed, drawnDay); break;
     case Screen::Details: drawDetailsPage(curCard, curReversed); break;
     case Screen::Moon: drawMoonPage(); break;
@@ -80,8 +80,7 @@ static void turnCard() {
 }
 
 // The pages in scroll order; the loop wraps around at both ends.
-static constexpr Screen PAGES[] = {Screen::Home, Screen::Card, Screen::Details,
-                                   Screen::Moon, Screen::Sky};
+static constexpr Screen PAGES[] = {Screen::Card, Screen::Details, Screen::Moon, Screen::Sky};
 static constexpr int PAGE_COUNT = sizeof(PAGES) / sizeof(PAGES[0]);
 
 // Shows the page `step` places away from the current one (+1 next, -1 previous).
@@ -101,13 +100,9 @@ static void scroll(int step) {
   }
 }
 
-// Wheel press: back home from anywhere; on home it turns the card.
+// Wheel press: back to the card from anywhere.
 static void onPress() {
-  if (screen == Screen::Home) {
-    scroll(+1);
-  } else {
-    show(Screen::Home);
-  }
+  turnCard();
 }
 
 // ---------------------------------------------------------------- power
@@ -140,7 +135,7 @@ void setup() {
   curCard = prefs.getUChar("card", 0) % CARD_COUNT;
   curReversed = prefs.getBool("rev", false);
   bootMs = millis();
-  show(Screen::Home);
+  turnCard();
   lastInput = millis();
 }
 

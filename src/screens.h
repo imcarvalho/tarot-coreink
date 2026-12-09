@@ -5,7 +5,6 @@
 #include <stdint.h>
 
 // screens_cards.cpp
-void drawHome(bool drawnToday);                               // "THE CARD WAITS" / "TODAY'S CARD"
 void drawCardPage(int idx, bool reversed, uint32_t drawnDay);  // image + name + meaning
 void drawDetailsPage(int idx, bool reversed);                  // title + longer reading
 void drawSleeping();                                           // "THE CARD SLEEPS"
