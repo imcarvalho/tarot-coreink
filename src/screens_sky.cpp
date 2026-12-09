@@ -153,7 +153,9 @@ void drawSkyPage() {
 
   snprintf(line, sizeof(line), "DAY OF %s", astro::bodyName(astro::dayRuler(now.weekday)));
   d.drawString(line, CX, 152);
-  snprintf(line, sizeof(line), "SUN: %s DECAN", astro::bodyName(decan.ruler));
+  static const char* const PART[] = {"I", "II", "III"};
+  snprintf(line, sizeof(line), "SUN IN %s %s: %s", astro::signName(decan.sign),
+           PART[decan.part - 1], astro::bodyName(decan.ruler));
   d.drawString(line, CX, 163);
   d.drawString(DECK[decan.cardIndex].name, CX, 174);
   endFrame();

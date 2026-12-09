@@ -550,6 +550,8 @@ inline int dayRuler(int weekday) {
 // cardinal signs take the 2-4, the fixed signs 5-7, the mutable signs 8-10 of
 // their element's suit.
 struct Decan {
+  int sign;       // 0 = Aries .. 11 = Pisces
+  int part;       // 1, 2 or 3: which third of the sign
   int ruler;      // Body
   int cardIndex;  // index into DECK (cards.h)
 };
@@ -560,7 +562,7 @@ inline Decan decanOf(double lon) {
   const int decan = (int)(rev(lon) / 10.0) % 36;
   const int sign = decan / 3;
   const int number = 2 + (sign % 3) * 3 + decan % 3;  // 2..10
-  return {CHALDEAN[decan % 7], SUIT_BASE[sign % 4] + number - 1};
+  return {sign, decan % 3 + 1, CHALDEAN[decan % 7], SUIT_BASE[sign % 4] + number - 1};
 }
 
 }  // namespace astro
