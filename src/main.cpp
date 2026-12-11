@@ -49,7 +49,9 @@ static bool drawnToday() { return drawnDay != 0 && drawnDay == todayKey(); }
 
 static void show(Screen s) {
   switch (s) {
-    case Screen::Card: drawCardPage(curCard, curReversed, drawnDay); break;
+    case Screen::Card:
+      drawCardPage(curCard, curReversed, drawnDay, M5.Power.getBatteryLevel());
+      break;
     case Screen::Details: drawDetailsPage(curCard, curReversed); break;
     case Screen::Moon: drawMoonPage(); break;
     case Screen::Sky: drawSkyPage(); break;

@@ -32,8 +32,9 @@ static void drawCardImage(int idx, int x0, int y0, bool flip) {
   d.drawRect(x0 - 1, y0 - 1, CARD_IMG_W + 2, CARD_IMG_H + 2, TFT_BLACK);
 }
 
-// Image on the left, name and meaning on the right, the date of the draw below.
-void drawCardPage(int idx, bool reversed, uint32_t drawnDay) {
+// Image on the left, name and meaning on the right, the date of the draw and
+// the battery level below.
+void drawCardPage(int idx, bool reversed, uint32_t drawnDay, int battery) {
   auto& d = M5.Display;
   const Card& c = DECK[idx];
   beginFrame();
@@ -63,11 +64,13 @@ void drawCardPage(int idx, bool reversed, uint32_t drawnDay) {
   d.drawFastHLine(colX - 14, y + 3, 28, TFT_BLACK);
   drawWrapped(reversed ? c.reversed : c.upright, y + 11, 1, colW, 4, colX);
 
-  char date[12];
-  snprintf(date, sizeof(date), "%d %s", (int)(drawnDay % 100),
-           MONTH_ABBR[(drawnDay / 100 % 100 + 11) % 12]);
+  // At its widest, "31 DEC  100%", this is exactly the column's 12 characters.
+  String footer = String(drawnDay % 100) + " " + MONTH_ABBR[(drawnDay / 100 % 100 + 11) % 12];
+  if (battery >= 0) {
+    footer += "  " + String(battery) + "%";
+  }
   d.setTextSize(1);
-  d.drawString(date, colX, 180);
+  d.drawString(footer.c_str(), colX, 180);
   endFrame();
 }
 

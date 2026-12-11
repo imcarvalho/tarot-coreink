@@ -5,7 +5,8 @@
 #include <stdint.h>
 
 // screens_cards.cpp
-void drawCardPage(int idx, bool reversed, uint32_t drawnDay);  // image + name + meaning
+// Image + name + meaning. battery is 0-100; negative (unknown) leaves it out.
+void drawCardPage(int idx, bool reversed, uint32_t drawnDay, int battery);
 void drawDetailsPage(int idx, bool reversed);                  // title + longer reading
 void drawSleeping();                                           // "THE CARD SLEEPS"
 

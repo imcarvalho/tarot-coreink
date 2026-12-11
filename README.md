@@ -2,7 +2,7 @@
 
 A one-card-a-day tarot deck for the [M5Stack CoreInk](https://docs.m5stack.com/en/core/coreink) e-ink device.
 
-Turn it on and today's card is there right away: the card image appears on the left, with its name and meaning on the right. Scroll for a details page with a short reading. Cards can come up reversed (the image is shown upside down, with the reversed meaning). You get one draw per day: until midnight, the device keeps showing today's card.
+Turn it on and today's card is there right away: the card image appears on the left, with its name and meaning on the right, and the date and battery level below them. Scroll for a details page with a short reading. Cards can come up reversed (the image is shown upside down, with the reversed meaning). You get one draw per day: until midnight, the device keeps showing today's card.
 
 ![All 78 cards as they look on the e-ink display](art/preview/_all.png)
 
